@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#fffefd" />
+    <title>How Cold Items Compete in Generative Recommendation</title>
+    <meta
+      name="description"
+      content="An interactive study of prefix survival, candidate competition and personalization in cold-item retrieval on KuaiRec and Amazon."
+    />
+    <meta property="og:title" content="How Cold Items Compete in Generative Recommendation" />
+    <meta
+      property="og:description"
+      content="How Cold Items Compete in Generative Recommendation · An interactive research article"
+    />
+    <meta
+      property="og:image"
+      content="https://charliechen0829.github.io/AdaptationColdItemGR/assets/preview.jpg"
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/pdf" href="assets/anonymous.pdf" title="Anonymous paper" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="data/results.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" />
+      </symbol>
+      <symbol id="document" viewBox="0 0 24 24">
+        <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6" />
+      </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <ellipse cx="12" cy="12" rx="4.3" ry="9.5" />
+        <path d="M3 9h18M3 15h18" />
+      </symbol>
+      <symbol id="swap" viewBox="0 0 24 24">
+        <path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-4-4 4 4-4 4" />
+      </symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .7a11.5 11.5 0 0 0-3.64 22.4c.58.11.79-.25.79-.55v-2.13c-3.2.7-3.88-1.35-3.88-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.3-5.25-1.28-5.25-5.69 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.12-3.04 0 0 .96-.31 3.16 1.17A11 11 0 0 1 12 6.28c.98 0 1.96.13 2.88.39 2.2-1.48 3.16-1.17 3.16-1.17.63 1.58.24 2.75.12 3.04a4.44 4.44 0 0 1 1.18 3.08c0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.11c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7z"
+        />
+      </symbol>
+    </svg>
+    <a class="skip" href="#sid" data-en="Skip to the walkthrough">跳到步骤讲解</a>
+    <header>
+      <div class="nav wrap">
+        <a class="logo" href="#home"
+          ><img src="assets/mark.svg" alt="" width="36" height="36" />ColdStart<span>GR</span></a
+        >
+        <nav id="nav">
+          <a href="#sid" data-en="The basics">基本原理</a><a href="#results" data-en="Findings">研究发现</a>
+          <a href="#competition" data-en="Competition">候选竞争</a>
+          <a href="#width" data-en="Beam width">搜索宽度</a>
+          <a href="#people" data-en="Personalization">个性化</a>
+          <a href="#research" data-en="Paper &amp; data">论文与数据</a>
+        </nav>
+        <div class="tools">
+          <button id="language" aria-label="English">
+            <svg class="icon"><use href="#globe" /></svg><span>EN</span>
+          </button>
+          <a class="github" href="https://github.com/Charliechen0829/AdaptationColdItemGR" aria-label="GitHub"
+            ><svg class="icon"><use href="#github" /></svg
+          ></a>
+          <button id="menu" aria-controls="nav" aria-expanded="false" aria-label="Menu">
+            <i></i><i></i>
+          </button>
+        </div>
+      </div>
+      <div id="read"></div>
+    </header>
+    <main id="home">
+      <section class="hero">
+        <div class="wrap">
+          <div class="kicker">
+            <i></i> <span data-en="INTERACTIVE RESEARCH REPORT">生成式推荐 · 交互研究报告</span>
+          </div>
+          <h1>
+            <span data-en="How ">生成式推荐中的</span><em data-en="Cold Items">冷物品</em
+            ><span data-en=" Compete">竞争</span><br class="eng" /><span
+              data-en="in Generative Recommendation"
+            ></span>
+          </h1>
+
+          <p
+            class="tagline"
+            data-en="You’ve just watched a hiking vlog and a guide to building a campfire. When you swipe up, how does the app decide what to show you next?"
+          >
+            你刚看完一条徒步日记，又看了一个生篝火的教程。接着往上一滑，平台怎么猜下一条你想看什么？
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="#sid"
+              ><span data-en="What is an SID?">什么是 SID？</span
+              ><svg class="icon down"><use href="#arrow" /></svg
+            ></a>
+            <a class="btn" href="#results"
+              ><svg class="icon"><use href="#book" /></svg
+              ><span data-en="Skip to findings">直接看研究发现</span></a
+            >
+            <a class="btn paper-link" href="assets/anonymous.pdf" target="_blank" rel="noopener"
+              ><svg class="icon"><use href="#document" /></svg
+              ><span data-en="Paper (PDF)">论文全文 PDF</span></a
+            >
+          </div>
+          <div class="predict" id="predict">
+            <div class="history">
+              <div class="flow-title"><b>1</b><span data-en="Watch history">你刚看过的两条视频</span></div>
+              <div class="clips">
+                <div class="past">
+                  <img src="assets/trail.svg" alt="" width="320" height="200" /><span data-en="On the Trail"
+                    >徒步日记</span
+                  >
+                </div>
+                <div class="past">
+                  <img src="assets/fire.svg" alt="" width="320" height="200" /><span data-en="Campfire Basics"
+                    >篝火教程</span
+                  >
+                </div>
+              </div>
+            </div>
+            <div class="prediction">
+              <div class="flow-title">
+                <b>2</b><span data-en="A predicted ID">模型猜出的一个编号</span>
+              </div>
+              <div class="pathline" aria-label="2, 7, 1, 3"><i>2</i><i>7</i><i>1</i><i>3</i></div>
+              <button id="replay" type="button">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.9 7" /></svg
+                ><span data-en="Replay the prediction">重看一次生成过程</span>
+              </button>
+            </div>
+            <div class="lookup">
+              <div class="flow-title">
+                <b>3</b><span data-en="One candidate">按编号找到的视频</span>
+              </div>
+              <div class="past">
+                <img src="assets/peak.svg" alt="" width="480" height="300" /><span data-en="Alpine Sunrise"
+                  >雪山日出</span
+                >
+              </div>
+            </div>
+          </div>
+          <p
+            class="hook"
+            data-en="Here, the model generates a video ID, one piece at a time, from your viewing history. The app looks up each complete ID to find a possible next video. But will it make the final list?">这里，模型根据你的观看历史，一位位地生成视频编号。平台拿完整编号去视频库里查，就找到了一个候选。可找到了，它就一定能出现在你的推荐列表里吗？</p>
+        </div>
+      </section>
+
+      <section class="primer wrap" id="sid">
+        <div class="label">THE BASICS</div>
+        <h2 data-en="What can the model know about a video nobody has watched?">
+          一条视频还没人看过，模型能知道些什么？
+        </h2>
+        <div class="basics">
+          <div class="intro-text">
+            <h3 data-en="It already has an ID.">它已经有了自己的编号。</h3>
+            <p
+              data-en="We use a video’s content to assign a semantic ID (SID) with four parts, called tokens. Similar videos can share the first three parts, called the prefix. The last part tells them apart. Try switching 3 to 0 below."
+            >
+              我们根据视频内容给它编一个四位的语义编号，简称
+              SID。内容相近的视频可能共用前三位，也就是“前缀”。最后一位用来区分同组的视频。试着把下面的 3 换成
+              0。
+            </p>
+            <div class="sid-strip">
+              <div class="code-pick">
+                <div class="prefix">
+                  <div><i>2</i><i>7</i><i>1</i></div>
+                  <small data-en="Shared prefix">共同前缀</small>
+                </div>
+                <div class="suffix">
+                  <div class="seg" id="last-token"></div>
+                  <small data-en="Last token">最后一位</small>
+                </div>
+              </div>
+              <svg class="icon"><use href="#arrow" /></svg>
+              <div id="sid-match" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="intro-text">
+            <h3 data-en="What’s missing is that first watch.">它还没有观看记录。</h3>
+            <p
+              data-en="If nobody watched a video before the training cutoff, we call it cold. A single recorded watch makes it warm. How can we find an audience for a video before we have that first watch? That’s the item cold-start problem.">训练截止前，平台没有记录到任何人看过它，就算冷视频。哪怕只有一次观看记录，也算暖视频。还没等到第一次观看，怎么找到可能喜欢它的人？这就是物品冷启动问题。</p>
+            <div class="cold-compare">
+              <div>
+                <span data-en="Video">示例视频</span><span data-en="Training watches">训练期观看</span
+                ><span data-en="Group">分组</span>
+              </div>
+              <div>
+                <span><i class="peak"></i><b data-en="Alpine Sunrise">雪山日出</b></span
+                ><b>0</b><strong class="ice" data-en="Cold">冷</strong>
+              </div>
+              <div>
+                <span><i class="coast"></i><b data-en="By the Sea">海岸落日</b></span
+                ><b>1</b><strong class="warm" data-en="Warm">暖</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p
+          class="cutoff"
+          data-en="We fix the groups at the end of training. If you’re the first to watch Alpine Sunrise during the test, we still count it as cold.">冷暖分组固定在训练截止那一刻。即使你在测试期第一个看了《雪山日出》，这次实验里它依然算冷视频。</p>
+        <details>
+          <summary data-en="How does the model learn to predict these IDs?">
+            想多了解一点？模型是怎么学会预测这些编号的？
+          </summary>
+          <div class="prose">
+            <p
+              data-en="During training, we hide the next video in a past viewing sequence. The model sees the IDs of earlier videos and predicts the hidden ID one part at a time. Each part is called a token. We know what the person watched, so we can use the correct tokens to improve future predictions."
+            >
+              训练时，我们找一段过去的观看记录，先把下一条视频遮住。模型读入前面几条视频的编号，再一位一位地猜下一条的编号。每一位就叫一个
+              token。因为记录里有当时用户真正看了什么，我们可以拿正确答案来纠正模型。
+            </p>
+            <h3 data-en="Where do the IDs come from?">那视频本身的编号从哪儿来？</h3>
+            <p
+              data-en="The encoder learns three sets of representative vectors, called codebooks. It looks for a close match to the video in the first set and records the index. Then it subtracts that match and looks for a way to describe what’s left in the second set. It repeats this once more in the third set. This is residual quantization."
+            >
+              可以把它想成分三次做近似。编码器从数据里学出三组有代表性的向量，每组叫一本码本。第一遍，先从第一本里找一个跟视频向量很接近的向量，把它的序号记下来。减掉这个向量以后，再用第二本去描述剩下的差值。第三遍同理。这就是残差量化。
+            </p>
+            <p
+              data-en="For KuaiRec each codebook has 32 entries. For the Amazon datasets each has 256. We use single digits in this example to make the paths easy to follow. In the experiment, a token can have more than one digit."
+            >
+              KuaiRec 实验的每本码本有 32 个条目，Amazon 实验则有 256 个。这里用个位数是为了方便读图，实际一个
+              token 也可以是两位数或三位数。
+            </p>
+          </div>
+        </details>
+      </section>
+      <div class="findings wrap" id="results">
+        <div class="find-head">
+          <h2 data-en="What we found">我们的发现</h2>
+          <p data-en="KuaiRec · FET · Beam width 50 · Top 20 · 171,269 cold requests">
+            KuaiRec · FET · 束宽 50 · Top 20 · 171,269 条冷请求
+          </p>
+        </div>
+        <p
+          class="definition"
+          data-en="Why do more cold videos reach the list? We held scores fixed and changed who could compete. We then checked how much of the gain we could reproduce by removing random rivals, and what happened when we gave the lists to other people.">冷视频上榜更多，究竟是因为模型更懂用户，还是因为对手变少了？我们固定分数，先改变谁能参加竞争，再用随机抽样单独测量对手数量的影响。最后把列表交给别人，看看命中率会差多少。</p>
+        <p
+          class="measure"
+          data-en="On KuaiRec, we treat each recorded watch as a request. If that video appears in the top 20, we count a hit. The share of requests with a hit is called Recall@20.">在 KuaiRec 上，每条观看记录算一次请求。用户实际看的视频排进前 20，就算命中一次。命中的请求占全部请求的比例，叫作 Recall@20。</p>
+        <div class="find-grid">
+          <a href="#support-block"
+            ><small
+              >01 &nbsp; / &nbsp; <span data-en="Prefix survival">前缀存活</span
+              ><svg class="icon"><use href="#arrow" /></svg></small
+            ><b>13.5×</b>
+            <p
+              data-en="If the model had seen the prefix in training, it was 13.5 times as likely to reach the final step. Yet the video itself was about as likely to make the top 20."
+            >
+              训练中见过的前缀，走到最后一步的机会约为没见过的 13.5 倍。可真到排前 20
+              名时，两组视频上榜的机会却几乎相同。
+            </p></a
+          >
+          <a href="#competition"
+            ><small
+              >02 &nbsp; / &nbsp; <span data-en="Candidate count">候选数量</span
+              ><svg class="icon"><use href="#arrow" /></svg></small
+            ><b>90.0%</b>
+            <p
+              data-en="Removing warm rivals at the last step added 2,678 hits. Removing just as many rivals at random recovered 90.0% of that gain on average."
+            >
+              最后一步去掉暖视频，多命中了 2,678 次。即使随机去掉同样多的对手，平均也能得到其中 90.0% 的提升。
+            </p></a
+          >
+          <a href="#people"
+            ><small
+              >03 &nbsp; / &nbsp; <span data-en="List reassignment">列表交换</span
+              ><svg class="icon"><use href="#arrow" /></svg></small
+            ><b>0.042 <i data-en="pp">百分点</i></b>
+            <p
+              data-en="When we passed cold-only lists to other users, recall fell by just 0.042 percentage points on average. On both Amazon datasets the drop was much larger."
+            >
+              把只含冷物品的列表交给别的用户，召回率平均只低了 0.042 个百分点。换到两个 Amazon
+              数据集，差距就大得多了。
+            </p></a
+          >
+        </div>
+      </div>
+      <section class="chapter wrap" id="story">
+        <div class="heading">
+          <div class="label"><span>01</span> BEAM SEARCH</div>
+          <h2 data-en="Where can a video drop out?">一条视频可能在哪一步出局？</h2>
+          <p
+            data-en="Let’s go back to that swipe. Suppose you actually watched Alpine Sunrise next. We hide that choice from the model and follow the video in orange. The scores below are illustrative. We’ve left just two slots on the screen so you can see every decision."
+          >
+            回到开头那次滑动。假设你接下来真的点开了《雪山日出》，我们先把这个答案藏起来，看看模型会不会选中它。下面用一组示例分数演示。为了看清每一步，我们只给推荐列表留两个位置，橙色标出《雪山日出》。
+          </p>
+        </div>
+        <div class="walk">
+          <div class="walk-sticky">
+            <div class="panel demo">
+              <div class="panel-top">
+                <strong data-en="Four-token decoding">四步生成推荐</strong
+                ><span class="small" data-en="Example · 2 slots">教学示例 · 2 个位置</span>
+              </div>
+              <div id="demo"></div>
+              <div class="steps-nav">
+                <button class="round" id="prev" aria-label="上一步">
+                  <svg class="icon back-arrow"><use href="#arrow" /></svg>
+                </button>
+                <div id="step-dots"></div>
+                <button class="round" id="next" aria-label="下一步">
+                  <svg class="icon"><use href="#arrow" /></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="narrative">
+            <article>
+              <h3 data-en="Five videos are ready to compete">先看看有哪些视频可选</h3>
+              <p
+                data-en="All five already have IDs. Look for Alpine Sunrise and By the Sea. Their IDs both start with 2 · 7 · 1. So for the first three steps, any decision that helps one will help the other too."
+              >
+                五条视频都提前编好了号。找找《雪山日出》和《海岸落日》，它们都以 2 · 7 · 1
+                开头。也就是说，前三步只要有一条能留下，另一条就能跟着留下。
+              </p>
+            </article>
+            <article>
+              <h3 data-en="The model makes its first guess">先猜第一位</h3>
+              <p
+                data-en="The model reads the IDs of the videos you watched. Based on that history, it gives 2 a score of 0.82 and 3 a score of 0.18. Why keep the second guess? A less promising start can still lead to a good match."
+              >
+                模型读了你之前看过的视频编号，给开头的 2 打了 0.82 分，给 3 打了 0.18
+                分。为什么还要留着分数低的那个？因为只猜了第一位，后面还有可能找到合适的视频。
+              </p>
+            </article>
+            <article>
+              <h3 data-en="Keep two guesses in play">每一步都给自己留两个选择</h3>
+              <p
+                data-en="Here every ID starting with 2 continues with 7. Four videos still fit that guess. We keep up to two promising beginnings at each step. This search is called beam search, and the number we keep is the beam width."
+              >
+                在这个小目录里，2 后面只能接 7。猜到 2 · 7
+                时，仍然有四条视频符合条件。我们每走一步，最多保留两条得分最高的路径。这种做法叫束搜索，最多能留几条路，就叫束宽。
+              </p>
+            </article>
+            <article>
+              <h3 data-en="Three paths, room for two">三条路，只能留下两条</h3>
+              <p
+                data-en="Now 2 · 7 splits into two groups. Both score higher than 3 · 1 · 6, so Starry Sky drops out before the model ever scores its complete ID. Alpine Sunrise makes it through. So does By the Sea."
+              >
+                这时 2 · 7 分成了两组，得分都比 3 · 1 · 6
+                高。《山野星空》还没等到完整编号被打分，就已经出局了。《雪山日出》留了下来，《海岸落日》也跟着进了最后一轮。
+              </p>
+            </article>
+            <article>
+              <h3 data-en="Sharing a path no longer helps">走到最后，就要各凭分数了</h3>
+              <p
+                data-en="The fourth token identifies each video. By the Sea scores 0.31 and Forest Camp scores 0.24. They take both slots. Alpine Sunrise finishes third at 0.18, even though the model found its full ID."
+              >
+                写完第四位，模型终于分清了每条视频。《海岸落日》得了 0.31 分，《森林露营》得了 0.24
+                分，正好占满两个位置。《雪山日出》的完整编号也生成了，可它得了 0.18 分，只排第三。
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="ranklab" id="ranklab">
+        <div class="wrap">
+          <div class="heading">
+            <h3 data-en="Can the same score take first place?">分数不变，也能从第三名变成第一名吗？</h3>
+            <p
+              data-en="Switch the final round to cold videos only. The two warm videos ahead of Alpine Sunrise disappear. Both cold videos now fit, regardless of their order."
+            >
+              试着把最后一步切换到“仅冷视频”。之前排在《雪山日出》前面的两条暖视频都退出了。现在只剩两条冷视频，怎么排都能进前两名。
+            </p>
+          </div>
+          <div class="scene" id="scene">
+            <div class="poster">
+              <div class="stack">
+                <div class="back forest"></div>
+                <div class="back coast"></div>
+                <button type="button" class="front" id="play" aria-label="播放排名变化示例">
+                  <span class="picture"
+                    ><img src="assets/peak.svg" alt="雪山日出" width="480" height="300" /><i class="play"></i
+                    ><span class="time">DEMO</span></span
+                  >
+                  <span class="caption"
+                    ><b data-en="Alpine Sunrise">雪山日出</b><span data-en="Cold item">冷视频</span></span
+                  >
+                </button>
+                <svg class="spark" viewBox="0 0 55 53"><path d="M8 26 2 10m21 8 7-15m3 25 17-8" /></svg>
+              </div>
+            </div>
+            <div class="path-graphic">
+              <svg viewBox="0 0 540 268" role="img" aria-label="SID 2 → 7 → 1 → 3">
+                <g class="branches">
+                  <path d="M0 134C48 134 28 218 90 218H210C279 218 265 236 330 236" />
+                  <path
+                    d="M210 134C288 134 254 196 330 196S380 137 450 137H540M330 196C393 196 388 237 450 237H540M330 83C400 83 374 33 450 33H540"
+                  />
+                </g>
+                <g class="other">
+                  <circle cx="90" cy="218" r="8" />
+                  <circle cx="210" cy="218" r="8" />
+                  <circle cx="330" cy="196" r="8" />
+                  <circle cx="450" cy="137" r="8" />
+                  <circle cx="450" cy="237" r="8" />
+                  <circle cx="450" cy="33" r="8" />
+                </g>
+                <path class="cross" d="m324 230 12 12m-12 0 12-12" />
+                <path
+                  id="trail"
+                  d="M0 134H210C282 134 261 83 330 83S390 184 450 184C500 184 493 213 540 213"
+                />
+                <path
+                  class="flow"
+                  d="M0 134H210C282 134 261 83 330 83S390 184 450 184C500 184 493 213 540 213"
+                />
+                <g class="tokens">
+                  <circle cx="90" cy="134" r="21" />
+                  <circle cx="210" cy="134" r="21" />
+                  <circle cx="330" cy="83" r="21" />
+                  <circle cx="450" cy="184" r="21" />
+                </g>
+                <g class="digits">
+                  <text x="90" y="134">2</text>
+                  <text x="210" y="134">7</text>
+                  <text x="330" y="83">1</text>
+                  <text x="450" y="184">3</text>
+                </g>
+              </svg>
+            </div>
+            <div class="board">
+              <div class="board-top"><span data-en="Recommendations">推荐列表</span><span>TOP 2</span></div>
+              <div id="ranking"></div>
+            </div>
+          </div>
+          <div class="switch-hero">
+            <span class="switch-label" data-en="Final round">最后一步</span>
+            <div class="seg" id="hero-mode"></div>
+          </div>
+          <p class="hero-note" id="verdict" aria-live="polite"></p>
+        </div>
+      </section>
+      <section class="wrap support-area">
+        <div class="bridge" id="support-block">
+          <div>
+            <div class="label">KUAIREC &nbsp; / &nbsp; TOP 20</div>
+            <h3 data-en="A familiar path helps, until the last step">熟悉的路更好走，最后一步却更难赢</h3>
+            <p
+              data-en="Back in the KuaiRec logs, the contrast is striking. When a prefix appeared in training, it survived 4.441% of the time. Once it survived, the video won a slot only 5.43% of the time. The two effects nearly cancel out. Compare the last column."
+            >
+              再看 KuaiRec 的真实记录。训练见过的前缀有 4.441% 能走到最后一步，可在走到这一步的请求中，只有
+              5.43% 最终命中。两种效应几乎抵消了。看表格最后一列，两组的总命中率都在 0.24% 左右。
+            </p>
+          </div>
+          <div id="support"></div>
+        </div>
+      </section>
+      <section class="tint">
+        <div class="chapter wrap" id="competition">
+          <div class="heading">
+            <div class="label"><span>02</span> CANDIDATE COMPETITION</div>
+            <h2 data-en="How much of the gain comes from facing fewer rivals?">
+              少了几个对手，究竟能多赢多少次？
+            </h2>
+            <p
+              data-en="When we remove warm videos, two things change at once. There are fewer rivals, and the rivals who leave may be especially hard to beat. To separate the two, we keep the scores and the first three steps fixed. Then we ask what would happen if we removed just as many rivals at random."
+            >
+              去掉暖视频时，两件事同时发生了。对手变少了，离开的还可能恰好是最难赢的那一批。怎么把这两件事分开看？我们固定分数和前三步的结果，再试着随机去掉同样多的对手。
+            </p>
+          </div>
+          <div class="panel experiment">
+            <div class="panel-top">
+              <strong data-en="Cold-item hits">冷视频命中次数</strong>
+              <div class="seg" id="cohort"></div>
+            </div>
+            <div class="small" id="count-info"></div>
+            <div class="chart-split">
+              <div id="counts"></div>
+              <div class="result" id="share" aria-live="polite"></div>
+            </div>
+            <div
+              class="legend-note"
+              data-en="Say the target reaches the last step, where 12 cold videos remain. For our comparison, we keep the target and draw 11 rivals from all the other finalists. The middle bar sums the exact hit probabilities across requests. Try the &gt;20 group to see what happens when the list can’t fit everyone."
+            >
+              举个例子，假如目标走到最后一步，场上还有 12
+              条冷视频。做对照时，我们保留目标，再从其他所有入围视频里随机挑 11
+              条。把每次命中的概率加起来，就得到中间那根条形的数值。试试“超过 20
+              个”，看看列表放不下所有冷视频时会怎样。
+            </div>
+          </div>
+          <details>
+            <summary data-en="Where does the percentage come from?">这个比例是怎么算出来的？</summary>
+            <div class="prose">
+              <p id="equation"></p>
+              <p
+                data-en="For a surviving target ranked r out of N candidates, draw c − 1 of its N − 1 rivals without replacement. Here c is the number of cold candidates. The count X of sampled rivals ahead of it is hypergeometric. Sum P(X &lt; 20) across requests, assigning zero to pruned targets. Only this offline control uses the target to construct a candidate set. The share compares expected gains, not the fraction of individual hits caused by one mechanism."
+              >
+                若存活目标在 N 个候选中排第 r，冷候选共 c 个，就从另外 N − 1 个对手中不放回地抽取 c − 1
+                个。抽中且排在目标之前的个数 X 服从超几何分布。对每条请求的 P(X &lt; 20)
+                求和，目标已被剪掉时计零。只有这个离线对照会用已知目标构造候选集。这个比例比较的是命中总数的期望增量。
+              </p>
+              <p
+                data-en="In 2,022 of the 2,678 additional hits, at most 20 cold candidates remained. Every one of them fit. Change the sample above to see what happens when the list cannot fit everyone."
+              >
+                全部 2,678 次新增命中中，有 2,022 次剩下的冷候选不超过 20 个，整张列表放得下。切换到“超过 20
+                个”，可以单看那些还需要竞争的请求。
+              </p>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="chapter wrap" id="width">
+        <div class="heading">
+          <div class="label"><span>03</span> BEAM WIDTH</div>
+          <h2 data-en="How does beam width affect competition?">多留几条路，命中就会更多吗？</h2>
+          <p
+            data-en="Remember Starry Sky, the video we lost at step three? A wider beam can bring it back, along with stronger rivals. To compare two models fairly, we replayed the same 3,321 requests at each width. At width 50, the share for FET is 80.8% on this smaller sample and 90.0% across all 171,269 requests."
+          >
+            还记得第三步就出局的《山野星空》吗？如果多留几条路，它就能回来，其他强劲的对手也能回来。我们挑出同一批
+            3,321 条请求，让两个模型在不同束宽下各跑一遍。束宽为 50、取前 20 时，FET 在这批请求上的比例是
+            80.8%，在全部 171,269 条请求上是 90.0%。
+          </p>
+        </div>
+        <div class="panel experiment">
+          <div class="panel-top">
+            <strong data-en="Share of the gain recovered by matching counts">等量抽样复现的增益比例</strong>
+            <div class="seg" id="cutoff"></div>
+          </div>
+          <div class="small" data-en="KuaiRec · 3,321 paired requests · Horizontal axis shows beam width">
+            KuaiRec · 3,321 条配对请求 · 横轴为束宽
+          </div>
+          <div class="chart-split beam-split">
+            <div>
+              <div id="linechart"></div>
+              <div class="key"><span>FET</span><span data-en="LIGER · SID head">LIGER · 生成头</span></div>
+            </div>
+            <div class="beam-result">
+              <div class="label-control" data-en="Choose a beam width">选择束宽</div>
+              <div class="seg" id="beam"></div>
+              <div id="beam-numbers" aria-live="polite"></div>
+              <div
+                class="small"
+                data-en="Survivors count requests that reach step four. Cold hits count targets retrieved after excluding warm items only at that step."
+              >
+                存活数指目标到达第四步的请求数。命中数只在第四步限制冷物品。
+              </div>
+            </div>
+          </div>
+          <p class="legend-note" id="beam-note"></p>
+        </div>
+        <details>
+          <summary data-en="See all four candidate rules and exact FET ranking">
+            查看四种候选限制和 FET 穷举对照
+          </summary>
+          <div class="prose" id="beam-table"></div>
+        </details>
+      </section>
+      <section class="tint">
+        <div class="chapter wrap" id="people">
+          <div class="heading">
+            <div class="label"><span>04</span> PERSONALIZATION</div>
+            <h2 data-en="Would the same list work for another user?">把你的推荐列表交给别人呢？</h2>
+            <p
+              data-en="Suppose one video is popular enough that it shows up on almost everyone’s list. Would the right person still need to get the right list? We pass each cold-only top-20 list to another user with the same history length and access to the same catalog. Try switching from KuaiRec to Video Games."
+            >
+              假如一条热门视频出现在很多人的列表里，那拿到谁的列表，还有多大区别？我们把每张只含冷物品的前 20
+              名列表，交给另一个历史长度相同、能看到同一批商品或视频的用户。可以从 KuaiRec 切到 Video
+              Games，看看两个数据集有什么不同。
+            </p>
+          </div>
+          <div class="panel experiment">
+            <div class="panel-top">
+              <strong data-en="Hits before and after reassignment">交换前后的命中次数</strong>
+              <div class="seg" id="domain"></div>
+            </div>
+            <div class="chart-split">
+              <div>
+                <div id="histogram"></div>
+                <div class="hist-key" id="hist-key"></div>
+              </div>
+              <div class="result">
+                <div id="pair-result" aria-live="polite"></div>
+                <button class="btn" id="shuffle">
+                  <svg class="icon"><use href="#swap" /></svg
+                  ><span data-en="Replay a shuffle">回放一次交换</span>
+                </button>
+                <p class="small" id="draw" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="legend-note" id="pair-note"></div>
+          </div>
+          <details>
+            <summary data-en="Which requests change when we replace user histories?">
+              总命中接近，命中的还是同一批请求吗？
+            </summary>
+            <div class="prose">
+              <p
+                data-en="We also replaced histories and generated new lists ten times. On KuaiRec, the original histories yielded 3,998 hits and replacements averaged 3,957.1. Only 1,249.6 hits were shared on average. Different requests succeeded even as the total barely moved."
+              >
+                我们还替换了输入历史，重新生成列表，共做 10 轮。KuaiRec 的原历史命中 3,998 次，替换后平均命中
+                3,957.1 次，两者平均只有 1,249.6 次重合。命中总数接近，成功的请求却很不一样。
+              </p>
+            </div>
+          </details>
+          <div class="bridge quota" id="coverage">
+            <div>
+              <div class="label">KUAIREC &nbsp; / &nbsp; 681,915 <span data-en="REQUESTS">条请求</span></div>
+              <h3 data-en="Hit count and item coverage can diverge">更多命中，还是更多不同的视频？</h3>
+              <p
+                data-en="Imagine you have two slots for cold videos. The same daily list gets 1,074 hits on just two videos. Lists based on viewing history get 632 hits across 155 different videos. Change the number of slots to see how the trade-off shifts."
+              >
+                假设只给冷视频留两个位置。每天给大家看同一张列表，能命中 1,074
+                次，却都落在两条视频上。按个人历史生成列表，命中 632 次，覆盖了 155
+                条不同的视频。试着调整位置数，看看两种方法各有什么取舍。
+              </p>
+            </div>
+            <div>
+              <div class="label-control" data-en="Reserved cold slots">预留冷视频位置</div>
+              <div id="slots" class="seg"></div>
+              <div id="slot-out" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="chapter wrap resources" id="research">
+        <div class="label"><span>05</span> PAPER &amp; DATA</div>
+        <h2>How Cold Items Compete in Generative Recommendation</h2>
+        <p
+          class="lead"
+          data-en="Next time you see a higher recall number, ask three questions. Did more targets reach the last step? Did they face fewer rivals? And would the same lists still work for other people? The answers tell us where the improvement came from."
+        >
+          下次看到召回率提高，可以多问三句。是不是有更多目标走到了最后一步？是不是它们遇到的对手变少了？如果把列表交给别人，效果还一样吗？把这三件事分开看，才能说清楚提升从哪儿来。
+        </p>
+        <div class="resources-links">
+          <a class="btn primary" href="assets/anonymous.pdf" target="_blank" rel="noopener"
+            ><svg class="icon"><use href="#document" /></svg><span data-en="Anonymous paper (PDF)">匿名论文 PDF</span></a
+          >
+          <a class="btn" href="assets/results.pdf" target="_blank" rel="noopener"
+            ><svg class="icon"><use href="#book" /></svg><span data-en="Results PDF">图表摘要 PDF</span></a
+          >
+          <a class="btn" href="data/competition.csv" download
+            ><svg class="icon"><use href="#download" /></svg
+            ><span data-en="Competition · CSV">竞争实验 · CSV</span></a
+          >
+          <a class="btn" id="export" download="coldstart-results.json"
+            ><svg class="icon"><use href="#download" /></svg
+            ><span data-en="All chart data · JSON">全部图表数据 · JSON</span></a
+          >
+          <a class="btn" href="https://github.com/Charliechen0829/AdaptationColdItemGR"
+            ><svg class="icon"><use href="#github" /></svg>GitHub</a
+          >
+        </div>
+        <div id="paper">
+          <h3 data-en="Jump to a page in the paper">匿名论文页码索引</h3>
+          <ol class="paper-index">
+            <li><a href="assets/anonymous.pdf#page=1" target="_blank" rel="noopener"><b>01</b><span data-en="Abstract and research questions">摘要与研究问题</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=2" target="_blank" rel="noopener"><b>02</b><span data-en="Retrieval pipeline and evaluation protocol">生成流程与评测设置</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=3" target="_blank" rel="noopener"><b>03</b><span data-en="Full-catalog retrieval and prefix survival">全目录检索与前缀存活</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=4" target="_blank" rel="noopener"><b>04</b><span data-en="Recall, NDCG and final-step competition">召回率、NDCG 与末位竞争</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=5" target="_blank" rel="noopener"><b>05</b><span data-en="Candidate count and beam width">候选数量与搜索宽度</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=6" target="_blank" rel="noopener"><b>06</b><span data-en="Beam search results and list reassignment">束搜索结果与列表交换</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=7" target="_blank" rel="noopener"><b>07</b><span data-en="Item coverage and conclusions">物品覆盖与研究结论</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=8" target="_blank" rel="noopener"><b>08</b><span data-en="First interactions, training and scoring">首次交互、训练与打分细节</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=9" target="_blank" rel="noopener"><b>09</b><span data-en="Additional controls">补充对照实验</span></a></li>
+            <li><a href="assets/anonymous.pdf#page=10" target="_blank" rel="noopener"><b>10</b><span data-en="References">参考文献</span></a></li>
+          </ol>
+        </div>
+        <details>
+          <summary data-en="Data, time windows and scope">数据、时间截点与适用范围</summary>
+          <div class="prose">
+            <div id="datasets"></div>
+            <p
+              data-en="We freeze histories at the training cutoff and use up to 20 warm items per user. A cold request is a logged interaction with a cold target. Recall@K is the fraction of requests whose target appears in the first K positions. Amazon uses fixed snapshots. KuaiRec includes videos uploaded before the request day. August 27–28 account for 171,132 of 171,269 cold requests. Each request has one target, so a popular target can count many times."
+            >
+              我们在训练截止时冻结用户历史，最多保留 20 个暖物品。目标为冷物品的交互记为冷请求。Recall@K
+              表示目标排在前 K 名的请求比例。Amazon 使用固定目录，KuaiRec
+              每天纳入请求日之前上传的视频。171,269 条冷请求中，171,132 条集中在 8 月 27 日和 28
+              日。每次请求对应一个目标，同一热门视频可以贡献多次命中。
+            </p>
+            <p
+              data-en="These are offline comparisons. The cold label is fixed at the training cutoff. For a stricter first-watch test, 686 requests remained in the main window. Restricting all steps to cold items gave 53 hits, against 51.64 expected under uniform draws."
+            >
+              这里比较的是离线日志中的命中。主实验按训练截止时的反馈划分冷暖。若严格限定到每个视频首次被观看时，主窗口剩
+              686 条请求。全程限冷得到 53 次命中，均匀抽样的期望为 51.64 次。
+            </p>
+          </div>
+        </details>
+        <details>
+          <summary data-en="Models, controls and uncertainty">评分模型、对照设计与不确定性</summary>
+          <div class="prose">
+            <p
+              data-en="For most comparisons we use a fixed scorer called Full Evidence Transfer (FET). It combines a frozen generator with content matches and transitions to similar warm items. In the last step, it divides shared content evidence among siblings according to estimated demand. We score each path before changing eligibility. LIGER uses its generative head alone in the width comparison. All experiments are tied to the fitted models and time windows studied."
+            >
+              我们把实验中使用的评分器叫作 FET（Full Evidence
+              Transfer）。它将冻结的生成器、内容匹配和相似暖物品的转移信息结合起来。最后一步，同组物品按需求估计分配共享的内容证据。每条路径先打分，再改变候选资格。束宽实验中的
+              LIGER 仅使用其生成头。各组结果对应本研究使用的模型与时间窗。
+            </p>
+            <p
+              data-en="The reassignment chart uses 200 recorded random cycles. The expected total is computed over all eligible recipients, keeping singleton groups fixed. The intervals use 2,000 crossed Poisson reweightings of users and target items."
+            >
+              列表交换图使用已记录的 200
+              轮随机轮换。交换期望根据所有可交换对象精确计算，单人组保持原列表。区间来自对用户和目标物品做的
+              2,000 次交叉泊松重加权。
+            </p>
+            <p
+              data-en="Research crosswalk · Prefix support (Table 4), candidates (Table 5, Figure 3), search (Tables 6–8), reassignment (Figure 4, Tables 9–10), slots (Table 11)."
+            >
+              论文索引 · 前缀支持见表 4，候选竞争见表 5 和图 3，搜索对照见表 6–8，列表与历史交换见图 4 和表
+              9–10，配额见表 11。
+            </p>
+          </div>
+        </details>
+        <details>
+          <summary data-en="Related research">相关研究</summary>
+          <div class="prose papers">
+            <a href="https://arxiv.org/abs/2305.05065"
+              >TIGER · Recommender Systems with Generative Retrieval ↗</a
+            >
+            <a href="https://arxiv.org/abs/2411.18814"
+              >LIGER · Unifying Generative and Dense Retrieval for Sequential Recommendation ↗</a
+            >
+            <a href="https://doi.org/10.1145/3511808.3557220"
+              >KuaiRec · A Fully-observed Dataset and Insights for Evaluating Recommender Systems ↗</a
+            >
+            <a href="https://doi.org/10.1145/3394486.3403226">On Sampled Metrics for Item Recommendation ↗</a>
+          </div>
+        </details>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <a class="logo" href="#home"
+          ><img src="assets/mark.svg" alt="" width="30" height="30" />ColdStart<span>GR</span></a
+        ><a class="back" href="#home"
+          ><span data-en="Back to top">回到顶部</span><svg class="icon up"><use href="#arrow" /></svg
+        ></a>
+      </div>
+    </footer>
+    <noscript
+      >请启用 JavaScript 查看交互示例与实验数据。 Enable JavaScript for the interactive figures.</noscript
+    >
+  </body>
+</html>
